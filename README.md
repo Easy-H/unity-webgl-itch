@@ -135,6 +135,18 @@ with:
 
 업로드 버전은 현재 커밋 SHA의 앞 7자리로 설정됩니다.
 
+## itch.io 최초 프로젝트 설정
+
+itch.io에서 WebGL 빌드를 브라우저에서 실행하려면 최초 1회 아래 설정을 적용해야 합니다.
+
+- **Kind of project**: `HTML`
+- **Uploads**: GitHub Actions가 업로드한 `webgl` 채널 파일에 `This file will be played in the browser` 체크
+- 기존 웹 UI로 직접 업로드한 zip 파일은 삭제하지 않고 숨김 처리
+- 이전 GitHub Actions 배포로 잘못 추가된 파일이 있다면 삭제
+- **Embed options**:
+  - `Embed in page`를 사용할 경우 viewport width/height 입력
+  - 또는 `Click to launch in fullscreen` 선택
+
 ## 빌드 결과 경로
 
 기본 설정에서는 Unity 빌드 결과물이 아래 경로에 생성되고, 같은 경로가 itch.io로 업로드됩니다.
