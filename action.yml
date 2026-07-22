@@ -1,0 +1,170 @@
+name: Unity WebGL to itch.io
+description: Build a Unity WebGL player and deploy it to itch.io with butler.
+
+inputs:
+  unity-project-path:
+    description: Path to the Unity project root.
+    required: false
+    default: .
+  build-path:
+    description: Directory where Unity builder writes builds.
+    required: false
+    default: build
+  build-name:
+    description: Name of the Unity build folder.
+    required: false
+    default: WebGL
+  itch-channel:
+    description: itch.io channel name.
+    required: false
+    default: webgl
+  unity-license:
+    description: Unity license secret used by game-ci/unity-builder.
+    required: true
+  unity-email:
+    description: Unity account email secret used by game-ci/unity-builder.
+    required: true
+  unity-password:
+    description: Unity account password secret used by game-ci/unity-builder.
+    required: true
+  butler-api-key:
+    description: itch.io Butler API key.
+    required: true
+  itch-user:
+    description: itch.io username.
+    required: true
+  itch-game:
+    description: itch.io game slug.
+    required: true
+  upload-artifact:
+    description: Upload the WebGL build as a workflow artifact.
+    required: false
+    default: "false"
+  artifact-name:
+    description: Name for the uploaded WebGL artifact.
+    required: false
+    default: WebGL
+
+runs:
+  using: composite
+  steps:
+    - name: Check local Unity tarball packages
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        project_path="${{ inputs.unity-project-path }}"
+        lock_file="${project_path}/Packages/packages-lock.json"
+
+        if [[ ! -f "${lock_file}" ]]; then
+          echo "::error::Missing Unity package lock file: ${lock_file}"
+          exit 1
+        fi
+
+        node - "${project_path}" "${lock_file}" <<'NODE'
+        const fs = require('fs');
+        const path = require('path');
+
+        const projectPath = process.argv[2];
+        const lockFile = process.argv[3];
+        const lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+        const packagesDir = path.join(projectPath, 'Packages');
+        const missing = [];
+
+        for (const [name, info] of Object.entries(lock.dependencies || {})) {
+          if (info.source !== 'local-tarball' || !String(info.version).startsWith('file:')) {
+            continue;
+          }
+
+          const packagePath = path.normalize(path.join(packagesDir, info.version.slice('file:'.length)));
+          if (!fs.existsSync(packagePath)) {
+            missing.push(`${name}: ${packagePath}`);
+          }
+        }
+
+        if (missing.length > 0) {
+          console.error('Missing local Unity tarball packages:');
+          for (const item of missing) {
+            console.error(`- ${item}`);
+          }
+          process.exit(1);
+        }
+
+        console.log('All local Unity tarball packages are present.');
+        NODE
+
+    - name: Compute Unity cache key
+      id: unity-cache-key
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        project_path="${{ inputs.unity-project-path }}"
+        files=(
+          "${project_path}/Packages/manifest.json"
+          "${project_path}/Packages/packages-lock.json"
+          "${project_path}/ProjectSettings/ProjectVersion.txt"
+        )
+
+        for file in "${files[@]}"; do
+          if [[ ! -f "${file}" ]]; then
+            echo "::error::Missing cache key input file: ${file}"
+            exit 1
+          fi
+        done
+
+        key_suffix="$(sha256sum "${files[@]}" | sha256sum | cut -d ' ' -f 1)"
+        echo "suffix=${key_suffix}" >> "${GITHUB_OUTPUT}"
+
+    - name: Cache Unity Library
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.unity-project-path }}/Library
+        key: Library-${{ runner.os }}-${{ inputs.unity-project-path }}-WebGL-${{ steps.unity-cache-key.outputs.suffix }}
+        restore-keys: |
+          Library-${{ runner.os }}-${{ inputs.unity-project-path }}-WebGL-
+          Library-${{ runner.os }}-${{ inputs.unity-project-path }}-
+
+    - name: Build WebGL player
+      uses: game-ci/unity-builder@v4
+      env:
+        UNITY_LICENSE: ${{ inputs.unity-license }}
+        UNITY_EMAIL: ${{ inputs.unity-email }}
+        UNITY_PASSWORD: ${{ inputs.unity-password }}
+      with:
+        projectPath: ${{ inputs.unity-project-path }}
+        targetPlatform: WebGL
+        buildsPath: ${{ inputs.build-path }}
+        buildName: ${{ inputs.build-name }}
+
+    - name: Upload WebGL build artifact
+      if: inputs.upload-artifact == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.build-path }}/${{ inputs.build-name }}
+        if-no-files-found: error
+
+    - name: Install butler
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -L -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+        unzip -q butler.zip
+        chmod +x butler
+
+    - name: Deploy WebGL build to itch.io
+      shell: bash
+      env:
+        BUTLER_API_KEY: ${{ inputs.butler-api-key }}
+        ITCH_USER: ${{ inputs.itch-user }}
+        ITCH_GAME: ${{ inputs.itch-game }}
+        BUILD_PATH: ${{ inputs.build-path }}
+        BUILD_NAME: ${{ inputs.build-name }}
+        ITCH_CHANNEL: ${{ inputs.itch-channel }}
+      run: |
+        set -euo pipefail
+        test -n "${BUTLER_API_KEY}"
+        test -n "${ITCH_USER}"
+        test -n "${ITCH_GAME}"
+        ./butler push "${BUILD_PATH}/${BUILD_NAME}" "${ITCH_USER}/${ITCH_GAME}:${ITCH_CHANNEL}" --userversion "${GITHUB_SHA::7}"

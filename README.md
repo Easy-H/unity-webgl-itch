@@ -1,2 +1,156 @@
 # unity-webgl-itch
-Unity WebGL 빌드 및 빌드 결과물 자동 itch.io 배포
+
+Unity 프로젝트를 WebGL로 빌드하고, 빌드 결과물을 itch.io에 자동 배포하는 GitHub Composite Action입니다.
+
+이 액션은 `game-ci/unity-builder`로 Unity WebGL 빌드를 만들고, itch.io의 `butler` CLI로 지정한 게임 채널에 업로드합니다. Unity `Library` 캐시도 함께 처리하므로 반복 빌드 시간을 줄일 수 있습니다.
+
+## 주요 기능
+
+- Unity WebGL 자동 빌드
+- itch.io Butler 자동 설치 및 배포
+- Unity `Library` 캐시
+- 로컬 tarball Unity 패키지 누락 검사
+- 선택적 WebGL 빌드 artifact 업로드
+- Unity 프로젝트가 저장소 루트에 있으면 별도 경로 설정 없이 사용 가능
+
+## 요구 사항
+
+- GitHub Actions `ubuntu-latest` runner
+- Unity 프로젝트의 `Packages/manifest.json`
+- Unity 프로젝트의 `Packages/packages-lock.json`
+- Unity 프로젝트의 `ProjectSettings/ProjectVersion.txt`
+- Unity 계정 및 Unity license secret
+- itch.io Butler API key
+
+## 기본 사용법
+
+Unity 프로젝트가 저장소 루트에 있으면 `unity-project-path`를 생략할 수 있습니다.
+
+```yaml
+name: Deploy WebGL to itch.io
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and deploy
+        uses: your-org/unity-webgl-itch@v1
+        with:
+          unity-license: ${{ secrets.UNITY_LICENSE }}
+          unity-email: ${{ secrets.UNITY_EMAIL }}
+          unity-password: ${{ secrets.UNITY_PASSWORD }}
+          butler-api-key: ${{ secrets.BUTLER_API_KEY }}
+          itch-user: your-itch-user
+          itch-game: your-game-slug
+```
+
+## Unity 프로젝트가 하위 폴더에 있는 경우
+
+Unity 프로젝트가 저장소 루트가 아닌 하위 폴더에 있다면 `unity-project-path`를 지정하세요.
+
+```yaml
+- name: Build and deploy
+  uses: your-org/unity-webgl-itch@v1
+  with:
+    unity-project-path: Happy Planet
+    unity-license: ${{ secrets.UNITY_LICENSE }}
+    unity-email: ${{ secrets.UNITY_EMAIL }}
+    unity-password: ${{ secrets.UNITY_PASSWORD }}
+    butler-api-key: ${{ secrets.BUTLER_API_KEY }}
+    itch-user: your-itch-user
+    itch-game: your-game-slug
+```
+
+## Artifact 업로드
+
+빌드 결과물을 GitHub Actions artifact로도 남기고 싶다면 `upload-artifact`를 `true`로 설정하세요.
+
+```yaml
+- name: Build, upload, and deploy
+  uses: your-org/unity-webgl-itch@v1
+  with:
+    upload-artifact: "true"
+    artifact-name: WebGL
+    unity-license: ${{ secrets.UNITY_LICENSE }}
+    unity-email: ${{ secrets.UNITY_EMAIL }}
+    unity-password: ${{ secrets.UNITY_PASSWORD }}
+    butler-api-key: ${{ secrets.BUTLER_API_KEY }}
+    itch-user: your-itch-user
+    itch-game: your-game-slug
+```
+
+## 입력값
+
+| 이름 | 필수 | 기본값 | 설명 |
+| --- | --- | --- | --- |
+| `unity-project-path` | 아니오 | `.` | Unity 프로젝트 루트 경로 |
+| `build-path` | 아니오 | `build` | Unity 빌드 결과물이 생성될 디렉터리 |
+| `build-name` | 아니오 | `WebGL` | Unity 빌드 폴더 이름 |
+| `itch-channel` | 아니오 | `webgl` | itch.io 업로드 채널 |
+| `unity-license` | 예 | 없음 | `game-ci/unity-builder`에 전달할 Unity license |
+| `unity-email` | 예 | 없음 | Unity 계정 이메일 |
+| `unity-password` | 예 | 없음 | Unity 계정 비밀번호 |
+| `butler-api-key` | 예 | 없음 | itch.io Butler API key |
+| `itch-user` | 예 | 없음 | itch.io 사용자명 |
+| `itch-game` | 예 | 없음 | itch.io 게임 slug |
+| `upload-artifact` | 아니오 | `false` | WebGL 빌드 결과물을 GitHub Actions artifact로 업로드할지 여부 |
+| `artifact-name` | 아니오 | `WebGL` | 업로드할 artifact 이름 |
+
+## GitHub Secrets
+
+저장소의 `Settings > Secrets and variables > Actions`에 아래 값을 등록하세요.
+
+| Secret | 설명 |
+| --- | --- |
+| `UNITY_LICENSE` | Unity license 값 |
+| `UNITY_EMAIL` | Unity 계정 이메일 |
+| `UNITY_PASSWORD` | Unity 계정 비밀번호 |
+| `BUTLER_API_KEY` | itch.io Butler API key |
+
+## itch.io 배포 경로
+
+배포 대상은 아래 형식으로 결정됩니다.
+
+```text
+itch-user/itch-game:itch-channel
+```
+
+예를 들어 아래 입력은 `easyh/happy-planet:webgl` 채널로 업로드합니다.
+
+```yaml
+with:
+  itch-user: easyh
+  itch-game: happy-planet
+  itch-channel: webgl
+```
+
+업로드 버전은 현재 커밋 SHA의 앞 7자리로 설정됩니다.
+
+## 빌드 결과 경로
+
+기본 설정에서는 Unity 빌드 결과물이 아래 경로에 생성되고, 같은 경로가 itch.io로 업로드됩니다.
+
+```text
+build/WebGL
+```
+
+경로를 바꾸려면 `build-path`와 `build-name`을 설정하세요.
+
+```yaml
+with:
+  build-path: dist
+  build-name: WebGL
+```
+
+## 참고
+
+이 액션은 Linux용 Butler 바이너리를 내려받기 때문에 `ubuntu-latest` runner 사용을 권장합니다.
