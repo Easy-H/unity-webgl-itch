@@ -18,6 +18,10 @@ inputs:
     description: itch.io channel name.
     required: false
     default: webgl
+  user-version:
+    description: Version shown on itch.io. Defaults to the tag name on tag runs, otherwise the short commit SHA.
+    required: false
+    default: ""
   unity-license:
     description: Unity license secret used by game-ci/unity-builder.
     required: true
@@ -162,9 +166,18 @@ runs:
         BUILD_PATH: ${{ inputs.build-path }}
         BUILD_NAME: ${{ inputs.build-name }}
         ITCH_CHANNEL: ${{ inputs.itch-channel }}
+        USER_VERSION: ${{ inputs.user-version }}
       run: |
         set -euo pipefail
         test -n "${BUTLER_API_KEY}"
         test -n "${ITCH_USER}"
         test -n "${ITCH_GAME}"
-        ./butler push "${BUILD_PATH}/${BUILD_NAME}" "${ITCH_USER}/${ITCH_GAME}:${ITCH_CHANNEL}" --userversion "${GITHUB_SHA::7}"
+        version="${USER_VERSION}"
+        if [[ -z "${version}" ]]; then
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME}"
+          else
+            version="${GITHUB_SHA::7}"
+          fi
+        fi
+        ./butler push "${BUILD_PATH}/${BUILD_NAME}" "${ITCH_USER}/${ITCH_GAME}:${ITCH_CHANNEL}" --userversion "${version}"

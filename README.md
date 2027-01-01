@@ -96,6 +96,7 @@ Unity 프로젝트가 저장소 루트가 아닌 하위 폴더에 있다면 `uni
 | `build-path` | 아니오 | `build` | Unity 빌드 결과물이 생성될 디렉터리 |
 | `build-name` | 아니오 | `WebGL` | Unity 빌드 폴더 이름 |
 | `itch-channel` | 아니오 | `webgl` | itch.io 업로드 채널 |
+| `user-version` | 아니오 | 태그 이름 또는 커밋 SHA 7자리 | itch.io에 표시할 버전 |
 | `unity-license` | 예 | 없음 | `game-ci/unity-builder`에 전달할 Unity license |
 | `unity-email` | 예 | 없음 | Unity 계정 이메일 |
 | `unity-password` | 예 | 없음 | Unity 계정 비밀번호 |
@@ -133,7 +134,22 @@ with:
   itch-channel: webgl
 ```
 
-업로드 버전은 현재 커밋 SHA의 앞 7자리로 설정됩니다.
+## 배포 버전
+
+itch.io에 표시되는 버전은 아래 순서로 정해집니다.
+
+1. `user-version` 입력값
+2. 태그로 실행된 경우 태그 이름 (예: `v1.2.0`)
+3. 그 외에는 현재 커밋 SHA의 앞 7자리
+
+태그를 푸시할 때 배포하려면 workflow 트리거에 태그를 지정하세요.
+
+```yaml
+on:
+  push:
+    tags:
+      - "v*"
+```
 
 ## itch.io 최초 프로젝트 설정
 
