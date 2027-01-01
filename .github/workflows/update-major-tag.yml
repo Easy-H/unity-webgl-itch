@@ -1,0 +1,36 @@
+name: Update major version tag
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-major-tag
+  cancel-in-progress: false
+
+jobs:
+  update-major-tag:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Move major tag to the highest release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          major="${GITHUB_REF_NAME%%.*}"
+          # Pick the highest version so a patch to an older minor does not move the tag backwards.
+          latest="$(git tag -l "${major}.*" --sort=-v:refname | grep -m 1 -E "^${major}\.[0-9]+\.[0-9]+$")"
+
+          git tag -f "${major}" "${latest}^{commit}"
+          git push -f origin "refs/tags/${major}"
+          echo "${major} -> ${latest}"

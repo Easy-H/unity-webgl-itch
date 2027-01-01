@@ -43,7 +43,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build and deploy
-        uses: your-org/unity-webgl-itch@v1
+        uses: your-org/unity-webgl-itch@v0
         with:
           unity-license: ${{ secrets.UNITY_LICENSE }}
           unity-email: ${{ secrets.UNITY_EMAIL }}
@@ -59,7 +59,7 @@ Unity 프로젝트가 저장소 루트가 아닌 하위 폴더에 있다면 `uni
 
 ```yaml
 - name: Build and deploy
-  uses: your-org/unity-webgl-itch@v1
+  uses: your-org/unity-webgl-itch@v0
   with:
     unity-project-path: Happy Planet
     unity-license: ${{ secrets.UNITY_LICENSE }}
@@ -76,7 +76,7 @@ Unity 프로젝트가 저장소 루트가 아닌 하위 폴더에 있다면 `uni
 
 ```yaml
 - name: Build, upload, and deploy
-  uses: your-org/unity-webgl-itch@v1
+  uses: your-org/unity-webgl-itch@v0
   with:
     upload-artifact: "true"
     artifact-name: WebGL
