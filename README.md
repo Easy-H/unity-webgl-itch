@@ -151,6 +151,40 @@ on:
       - "v*"
 ```
 
+## 데모를 따로 배포하는 경우
+
+`demo0.1.1`처럼 `v`로 시작하지 않는 태그도 태그 이름이 그대로 버전으로 표시됩니다. 트리거에 해당 패턴을 추가하세요.
+
+태그 이름은 업로드 대상을 바꾸지 않습니다. 설정이 같으면 데모 빌드가 정식판을 덮어쓰므로, 데모용 `itch-game`(또는 `itch-channel`)을 따로 지정하세요.
+
+```yaml
+on:
+  push:
+    tags:
+      - "v*"
+      - "demo*"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and deploy
+        uses: your-org/unity-webgl-itch@v0
+        with:
+          itch-game: ${{ startsWith(github.ref_name, 'demo') && 'your-game-demo' || 'your-game-slug' }}
+          unity-license: ${{ secrets.UNITY_LICENSE }}
+          unity-email: ${{ secrets.UNITY_EMAIL }}
+          unity-password: ${{ secrets.UNITY_PASSWORD }}
+          butler-api-key: ${{ secrets.BUTLER_API_KEY }}
+          itch-user: your-itch-user
+```
+
+이 설정은 태그에 맞춰 업로드 대상만 나눕니다. 데모용 게임 내용(씬 구성 등)은 Unity 프로젝트에서 따로 구분해야 합니다. 데모용 itch.io 페이지는 미리 만들고 [최초 프로젝트 설정](#itchio-최초-프로젝트-설정)을 적용하세요.
+
 ## itch.io 최초 프로젝트 설정
 
 itch.io에서 WebGL 빌드를 브라우저에서 실행하려면 최초 1회 아래 설정을 적용해야 합니다.
